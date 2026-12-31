@@ -18,7 +18,7 @@ button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .card{background:var(--card);border-radius:12px;padding:12px 14px}
 .card b{display:block;font-size:25px;font-weight:500;line-height:1.25}
 .card b small{font-size:15px;font-weight:400;color:var(--mut)}
-.row span{white-space:nowrap}.row .mut{white-space:normal}
+
 .wind{height:22px;display:flex;justify-content:space-between;align-items:flex-start}
 .tabs{scrollbar-width:none;display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px}
 .tabs button{padding:0 12px;white-space:nowrap;background:var(--card)}
@@ -27,8 +27,11 @@ button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 #rng{display:flex;gap:4px;margin:0 0 10px}#rng button{flex:1;padding:0 2px;font-size:15px;border-color:transparent;color:var(--mut)}#rng button[aria-pressed=true]{border-color:var(--ac);color:var(--ink)}
 .nav{display:flex;align-items:center;justify-content:space-between;margin:-4px -6px 4px}.nav button{width:44px;padding:0;border:0;font-size:24px}.nav button:disabled{opacity:.25}#per{font-size:15px}
 svg{display:block}svg text{fill:var(--mut);font-size:12px}
-.row{display:grid;grid-template-columns:78px 1fr auto;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:baseline}
-.row:first-child{border:0}.list{padding:2px 14px}
+.list{padding:2px 14px}.tab{display:table;width:100%}.row{display:table-row}
+.row>span{display:table-cell;padding:8px 10px 8px 0;border-top:1px solid var(--line);white-space:nowrap;vertical-align:baseline}
+.row:first-child>span{border-top:0}.row>.tm{padding-right:0;text-align:right}.row .mut.r{text-align:right}
+.row>.tx{width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis}.tx.maly{font-size:12.5px;letter-spacing:-.2px}
+.row svg{display:inline-block;margin-right:3px;vertical-align:-1px}
 #set{margin-top:24px}#set label{display:block;margin-bottom:8px}#set input{width:100%;min-height:48px;font:inherit;font-size:16px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:0 12px}
 #set button{margin-top:12px;background:var(--ac);border-color:var(--ac);color:var(--bg)}#adr{margin-top:28px;width:100%;color:var(--mut);font-size:14px;border-color:transparent}
 main{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
@@ -104,13 +107,18 @@ function show(){var c=D.ted;$('name').textContent=D.nazev;
  val('hum',c.vlh,'%',0);$('dew').textContent='rosný bod '+n(c.rosa,1)+'°';
  $('uv').textContent=n(c.uv,0);$('uvt').textContent=!ok(c.uv)?'':c.uv<3?'nízký':c.uv<6?'střední':c.uv<8?'vysoký':c.uv<11?'velmi vysoký':'extrémní';
  val('sol',c.sol,'W/m²',0);
- list('fc','fw',D.predpoved,function(d){return (d.text||'')+(d.sance>0?', srážky '+d.sance+' %':'')});
- list('days','dw',vse.filter(function(d){return d[0]>=localDay(posun(-6).getTime())}).map(function(d){return{den:d[0],max:d[1],min:d[2],naraz:d[6],dest:d[7]}}).reverse(),function(d){return (d.dest>0?'déšť '+n(d.dest,1)+' mm':'beze srážek')+', nárazy '+n(d.naraz,0)+' km/h'});
+ list('fc','fw',D.predpoved,function(d,add){add('mut tx',d.text||'');add('mut r',ok(d.sance)?d.sance+' %':'–',1)});
+ list('days','dw',vse.filter(function(d){return d[0]>=localDay(posun(-6).getTime())}).map(function(d){return{den:d[0],max:d[1],min:d[2],naraz:d[6],dest:d[7]}}).reverse(),function(d,add){add('mut',n(d.dest,1)+' mm',1);add('mut tx','nárazy '+n(d.naraz,0)+' km/h')});
  chart();age()}
-function list(id,w,a,tx){$(w).hidden=!a||!a.length;$(id).textContent='';(a||[]).forEach(function(d){var r=document.createElement('div');r.className='row';
- var x=new Date(d.den+'T12:00:00'),a=document.createElement('span');a.textContent=d.den===localDay(Date.now())?'Dnes':x.toLocaleDateString('cs-CZ',{weekday:'short',day:'numeric',month:'numeric'}).replace(/(\d)\. (?=\d)/,'$1.');
- var b=document.createElement('span');b.className='mut';b.textContent=tx(d);var c=document.createElement('span');
- c.innerHTML='<span class="cold">'+n(d.min,0)+'°</span> / <span class="hot">'+n(d.max,0)+'°</span>';r.appendChild(a);r.appendChild(b);r.appendChild(c);$(id).appendChild(r)})}
+// Radek: den | text | srazky | dalsi udaj | min / max, vse na jednom radku
+function list(id,w,a,tx){$(w).hidden=!a||!a.length;$(id).textContent='';var t=document.createElement('div');t.className='tab';$(id).appendChild(t);
+ (a||[]).forEach(function(d){var r=document.createElement('div');r.className='row';var add=function(c,v,k){var e=document.createElement('span');e.className=c;if(k)e.innerHTML='<svg width="9" height="12" viewBox="0 0 9 12" role="img" aria-label="srážky"><path d="M4.5 0C6 3 9 5 9 7.7A4.4 4.4 0 0 1 0 7.7C0 5 3 3 4.5 0Z" fill="var(--ac)"/></svg>';e.appendChild(document.createTextNode(v));r.appendChild(e);return e};
+  add('',d.den===localDay(Date.now())?'Dnes':new Date(d.den+'T12:00:00').toLocaleDateString('cs-CZ',{weekday:'short',day:'numeric',month:'numeric'}).replace(/(\d)\. (?=\d)/,'$1.'));
+  tx(d,add);add('tm','').innerHTML='<span class="cold">'+n(d.min,0)+'°</span> / <span class="hot">'+n(d.max,0)+'°</span>';t.appendChild(r)});
+ // Dlouhy popis se nejdriv zmensi, pak zkrati; klepnutim se ukaze cely.
+ [].forEach.call(t.querySelectorAll('.tx'),function(e){var plny=e.textContent,mc=function(){return e.scrollWidth>e.clientWidth};if(mc())e.classList.add('maly');
+  if(mc())e.textContent=plny.replace(/dopoledn[íe]/i,'dop.').replace(/odpoledn[íe]/i,'odp.').replace(/částečně/i,'část.').replace(/převážně|většinou/i,'přev.').replace(/místy/i,'m.');
+  if(e.textContent!==plny||mc()){e.title=plny;e.onclick=function(){var o=e.style.whiteSpace;e.style.whiteSpace=o?'':'normal';var x=e.textContent;e.textContent=e._j||plny;e._j=x}}})}
 var R=[['24 h',1],['7 dní',7],['30 dní',30],['Rok',365],['Vše',0]],rng=0,off=0,H=null,HT=0,hb=false,DD={};
 // sloupce dennich souhrnu: [den, max, min, prumer, vlhkost, tlak, naraz, srazky]
 var DC=[3,7,6,5,4];
@@ -182,7 +190,7 @@ R.forEach(function(k,i){var b=document.createElement('button');b.textContent=k[0
 $('back').onclick=function(){off++;chart()};$('fwd').onclick=function(){if(off)off--;chart()};
 $('re').onclick=load;setInterval(age,30000);setInterval(function(){if(!document.hidden)load()},300000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-last>120000)load()});
-window.addEventListener('resize',function(){if(D&&D.ted)chart()});
+window.addEventListener('resize',function(){if(D&&D.ted)show()});
 function nastav(){$('set').hidden=false;$('obsah').hidden=true;$('adr').hidden=true;$('re').hidden=true;$('msg').hidden=true;$('when').textContent='Nastavení';$('url').focus()}
 $('set').onsubmit=function(e){e.preventDefault();var m=/^https:\/\/script\.google\.com\/.*\/s\/([\w-]+)\/exec/.exec($('url').value.trim());
  if(!m){$('seterr').textContent='Tohle není správná adresa. Má začínat https://script.google.com/ a končit /exec.';return}
