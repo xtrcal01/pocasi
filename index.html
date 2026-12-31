@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="cs"><head><meta charset="utf-8"><title>Počasí</title><meta name="theme-color" content="#0f1a1f"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikona-192.png"><link rel="apple-touch-icon" href="ikona-192.png"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#0f1a1f;--card:#18272e;--ink:#e8f0f3;--mut:#9db1ba;--line:#2b3e47;--ac:#58bdd9;--hot:#f0946a;--cold:#7db4f0;--warn:#493707;--warnink:#ffe5a6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:560px;margin:0 auto;padding:16px 16px 32px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:24px 0 8px}
+.mut{color:var(--mut);font-size:14px}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#msg{background:var(--warn);color:var(--warnink);border-radius:8px;padding:10px 12px;margin-top:12px;font-size:14px}
+.big{display:flex;align-items:flex-end;justify-content:space-between;margin:18px 0 16px}
+#t{font-size:76px;line-height:.95;font-weight:300;letter-spacing:-2px}
+.side{text-align:right}.hot{color:var(--hot)}.cold{color:var(--cold)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--card);border-radius:12px;padding:12px 14px}
+.card b{display:block;font-size:25px;font-weight:500;line-height:1.25}
+.card b small{font-size:15px;font-weight:400;color:var(--mut)}
+.row span{white-space:nowrap}.row .mut{white-space:normal}
+.wind{height:22px;display:flex;justify-content:space-between;align-items:flex-start}
+.tabs{scrollbar-width:none;display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px}
+.tabs button{padding:0 12px;white-space:nowrap;background:var(--card)}
+.tabs button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--bg)}
+.tabs::-webkit-scrollbar{display:none}
+#rng{display:flex;gap:4px;margin:0 0 10px}#rng button{flex:1;padding:0 2px;font-size:15px;border-color:transparent;color:var(--mut)}#rng button[aria-pressed=true]{border-color:var(--ac);color:var(--ink)}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:-4px -6px 4px}.nav button{width:44px;padding:0;border:0;font-size:24px}.nav button:disabled{opacity:.25}#per{font-size:15px}
+svg{display:block}svg text{fill:var(--mut);font-size:12px}
+.row{display:grid;grid-template-columns:78px 1fr auto;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:baseline}
+.row:first-child{border:0}.list{padding:2px 14px}
+#set{margin-top:24px}#set label{display:block;margin-bottom:8px}#set input{width:100%;min-height:48px;font:inherit;font-size:16px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:0 12px}
+#set button{margin-top:12px;background:var(--ac);border-color:var(--ac);color:var(--bg)}#adr{margin-top:28px;width:100%;color:var(--mut);font-size:14px;border-color:transparent}
+main{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+</style></head><body><main>
+<header><div><h1 id="name">Počasí</h1><div class="mut" id="when" role="status">Načítám…</div></div><button id="re">Obnovit</button></header>
+<div id="msg" hidden></div>
+<div id="obsah" hidden>
+<div class="big"><div id="t"></div><div class="side"><div id="feel"></div><div id="mm"></div></div></div>
+<div class="grid">
+<div class="card"><div class="wind"><span class="mut">Vítr</span><svg width="34" height="34" viewBox="-17 -17 34 34" aria-hidden="true"><circle r="15.5" fill="none" stroke="var(--line)" stroke-width="1.5"/><path id="arrow" d="M0 11L-6 -7L0 -3L6 -7Z" fill="var(--ac)"/></svg></div><b id="wind"></b><span class="mut" id="gust"></span></div>
+<div class="card"><span class="mut">Srážky dnes</span><b id="rain"></b><span class="mut" id="rate"></span></div>
+<div class="card"><span class="mut">Tlak</span><b id="pres"></b><span class="mut" id="trend"></span></div>
+<div class="card"><span class="mut">Vlhkost</span><b id="hum"></b><span class="mut" id="dew"></span></div>
+<div class="card"><span class="mut">UV index</span><b id="uv"></b><span class="mut" id="uvt"></span></div>
+<div class="card"><span class="mut">Sluneční záření</span><b id="sol"></b></div>
+</div>
+<h2>Vývoj</h2><div id="rng"></div><div class="tabs" id="tabs"></div>
+<div class="card"><div class="nav"><button id="back" aria-label="Starší období">‹</button><span id="per"></span><button id="fwd" aria-label="Novější období">›</button></div><div class="mut" id="read"></div><div id="chart"></div></div>
+<div id="fw"><h2>Předpověď</h2><div class="card list" id="fc"></div></div>
+<div id="dw"><h2>Naměřeno za 7 dní</h2><div class="card list" id="days"></div></div>
+</div>
+<form id="set" hidden><label for="url">Vložte adresu webové aplikace z Google skriptu (končí na /exec):</label><input id="url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"><button>Uložit a načíst</button><p class="mut" id="seterr" role="alert"></p></form>
+<button id="adr" hidden>Změnit adresu zdroje dat</button></main>
+<script>
+// Napojení na Google skript. Adresa je uložená jen v tomto telefonu.
+var LS={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}},del:function(k){try{localStorage.removeItem(k)}catch(e){}}};
+var ZDROJ=LS.get('zdroj');
+function volej(co,extra,klic,ok,ko,bez){
+ var u=klic&&!bez&&LS.get(klic);if(u&&ok)try{ok(u)}catch(e){LS.del(klic)}
+ var c=window.AbortController?new AbortController():null,t=setTimeout(function(){c&&c.abort()},45000);
+ fetch('https://script.google.com/macros/s/'+ZDROJ+'/exec?co='+co+(extra||''),{signal:c?c.signal:undefined,credentials:'omit'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(x){clearTimeout(t);var j=JSON.parse(x);if(j.chyba)throw 0;
+  if(klic&&!(j.chyby&&j.chyby.length)&&(j.ted||j.dny))LS.set(klic,x);ok(x)}).catch(function(){clearTimeout(t);if(ko)ko()})}
+function beh(ok,ko){return{withSuccessHandler:function(f){return beh(f,ko)},withFailureHandler:function(f){return beh(ok,f)},
+ nactiData:function(){volej('data','','data',ok,ko,!!D)},nactiHistorii:function(){volej('historie','','historie',ok,ko,!!H)},nactiDen:function(d){volej('den','&den='+encodeURIComponent(d),null,ok,ko)}}}
+var google={script:{run:beh()}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+var $=function(i){return document.getElementById(i)},D=null,tab=0,last=0,busy=false;
+var ok=function(v){return v!=null&&isFinite(v)};
+var n=function(v,d){return ok(v)?Number(v).toLocaleString('cs-CZ',{minimumFractionDigits:d,maximumFractionDigits:d}).replace('-','−'):'–'};
+var T=[['Teplota','°C',1,1],['Srážky','mm',5,1],['Vítr','km/h',4,0],['Tlak','hPa',3,1],['Vlhkost','%',2,0]];
+function val(i,v,u,d){$(i).textContent=n(v,d);var s=document.createElement('small');s.textContent=' '+u;$(i).appendChild(s)}
+function hm(e){return new Date(e*1000).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'})}
+function localDay(ms){var d=new Date(ms);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function age(){if(!D||!D.ted)return;var m=Math.max(0,Math.round((Date.now()/1000-D.ted.cas)/60));
+ $('when').textContent='Změřeno v '+hm(D.ted.cas)+(m<1?', právě teď':m<120?', před '+m+' min':', před '+Math.round(m/60)+' h');
+ var z=[];if(D.demo)z.push('Ukázková data. Skutečné hodnoty se objeví po vyplnění ID stanice a klíče.');
+ if(!D.demo&&m>30)z.push('Stanice už '+(m<120?m+' minut':Math.round(m/60)+' h')+' neposlala nová data.');
+ if(D.chyby&&D.chyby.length)z.push('Nepodařilo se načíst: '+D.chyby.join('; '));
+ if(D.offline)z.push('Obnovení se nezdařilo, vidíte poslední načtená data.');
+ $('msg').hidden=!z.length;$('msg').textContent=z.join(' ')}
+function show(){var c=D.ted;$('name').textContent=D.nazev;
+ if(!c){$('obsah').hidden=true;$('when').textContent='Bez dat';$('msg').hidden=false;$('msg').textContent=D.chyby&&D.chyby.length?'Nepodařilo se načíst: '+D.chyby.join('; '):'Stanice zatím na Weather Underground nic neposlala.';return}
+ $('obsah').hidden=false;$('t').textContent=n(c.t,1)+'°';
+ var f=c.t<=10&&ok(c.chill)?c.chill:c.t>=27&&ok(c.heat)?c.heat:c.t;$('feel').textContent='Pocitově '+n(f,1)+'°';
+ var today=localDay(Date.now()),tt=D.prubeh.filter(function(p){return localDay(p[0]*1000)===today&&ok(p[1])}).map(function(p){return p[1]});if(ok(c.t))tt.push(c.t);var vse=dnyVse();vse.forEach(function(d){if(d[0]===today){if(ok(d[1]))tt.push(d[1]);if(ok(d[2]))tt.push(d[2])}});
+ $('mm').innerHTML='Dnes <span class="cold">'+n(Math.min.apply(0,tt),1)+'°</span> až <span class="hot">'+n(Math.max.apply(0,tt),1)+'°</span>';
+ val('wind',c.vitr,'km/h',0);$('arrow').setAttribute('transform','rotate('+(ok(c.smer)?c.smer:0)+')');$('arrow').style.opacity=ok(c.smer)&&c.vitr>0?1:.3;
+ var S=['severní','severovýchodní','východní','jihovýchodní','jižní','jihozápadní','západní','severozápadní'];
+ $('gust').textContent=(c.vitr>0&&ok(c.smer)?S[Math.round(c.smer/45)%8]:'bezvětří')+', nárazy '+n(c.naraz,0);
+ val('rain',c.dest,'mm',1);$('rate').textContent=c.intenz>0?'prší '+n(c.intenz,1)+' mm/h':'teď neprší';
+ val('pres',c.tlak,'hPa',0);var cil=c.cas-10800,o=null;D.prubeh.forEach(function(p){if(ok(p[3])&&Math.abs(p[0]-cil)<1800&&(!o||Math.abs(p[0]-cil)<Math.abs(o[0]-cil)))o=p});
+ if(o){var r=c.tlak-o[3];$('trend').textContent=Math.abs(r)<.5?'za 3 h beze změny':(r>0?'za 3 h stoupl o ':'za 3 h klesl o ')+n(Math.abs(r),1)}else $('trend').textContent='';
+ val('hum',c.vlh,'%',0);$('dew').textContent='rosný bod '+n(c.rosa,1)+'°';
+ $('uv').textContent=n(c.uv,0);$('uvt').textContent=!ok(c.uv)?'':c.uv<3?'nízký':c.uv<6?'střední':c.uv<8?'vysoký':c.uv<11?'velmi vysoký':'extrémní';
+ val('sol',c.sol,'W/m²',0);
+ list('fc','fw',D.predpoved,function(d){return (d.text||'')+(d.sance>0?', srážky '+d.sance+' %':'')});
+ list('days','dw',vse.filter(function(d){return d[0]>=localDay(posun(-6).getTime())}).map(function(d){return{den:d[0],max:d[1],min:d[2],naraz:d[6],dest:d[7]}}).reverse(),function(d){return (d.dest>0?'déšť '+n(d.dest,1)+' mm':'beze srážek')+', nárazy '+n(d.naraz,0)+' km/h'});
+ chart();age()}
+function list(id,w,a,tx){$(w).hidden=!a||!a.length;$(id).textContent='';(a||[]).forEach(function(d){var r=document.createElement('div');r.className='row';
+ var x=new Date(d.den+'T12:00:00'),a=document.createElement('span');a.textContent=d.den===localDay(Date.now())?'Dnes':x.toLocaleDateString('cs-CZ',{weekday:'short',day:'numeric',month:'numeric'}).replace(/(\d)\. (?=\d)/,'$1.');
+ var b=document.createElement('span');b.className='mut';b.textContent=tx(d);var c=document.createElement('span');
+ c.innerHTML='<span class="cold">'+n(d.min,0)+'°</span> / <span class="hot">'+n(d.max,0)+'°</span>';r.appendChild(a);r.appendChild(b);r.appendChild(c);$(id).appendChild(r)})}
+var R=[['24 h',1],['7 dní',7],['30 dní',30],['Rok',365],['Vše',0]],rng=0,off=0,H=null,HT=0,hb=false,DD={};
+// sloupce dennich souhrnu: [den, max, min, prumer, vlhkost, tlak, naraz, srazky]
+var DC=[3,7,6,5,4];
+function pul(d){return new Date(d+'T00:00:00').getTime()/1000}
+function posun(k){var d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+k);return d}
+function dm(x,y){return x.getDate()+'. '+(x.getMonth()+1)+'.'+(y?' '+x.getFullYear():'')}
+function dnyVse(){var a=(H&&H.dny||[]).slice(),m={};a.forEach(function(d){m[d[0]]=1});(D.dny||[]).forEach(function(d){if(!m[d.den])a.push([d.den,d.max,d.min,null,null,null,d.naraz,d.dest])});
+ return a.filter(function(d){return ok(d[1])||ok(d[7])}).sort(function(x,y){return x[0]<y[0]?-1:1})}
+function hodinove(src,od,nula){var h={},pr=null;src.forEach(function(p){if(!ok(p[5]))return;var x=pr===null?(nula&&p[0]-od<3600?p[5]:0):p[5]>=pr?p[5]-pr:p[5];pr=p[5];if(p[0]>=od){var s=Math.floor(p[0]/3600)*3600;h[s]=(h[s]||0)+x}});
+ return Object.keys(h).sort().map(function(s){return{a:+s,b:+s+3600,v:h[s]}})}
+function obdobi(){var now=Date.now()/1000,r={bar:tab===1,gap:8100,pts:[]},c=T[tab][2],dny=dnyVse(),len=R[rng][1],a,b;
+ r.prvni=dny.length?pul(dny[0][0]):now;
+ if(rng===0){var src;if(!off){r.od=now-86400;r.do=now;src=D.prubeh;r.txt='Posledních 24 hodin'}
+  else{a=posun(-off);r.od=a.getTime()/1000;r.do=posun(1-off).getTime()/1000;r.txt=dm(a,1);src=DD[localDay(a.getTime())];if(!src){r.ceka=true;den(localDay(a.getTime()));return r}}
+  r.pts=r.bar?hodinove(src,r.od,off>0):src.filter(function(p){return p[0]>=r.od&&p[0]<=r.do&&ok(p[c])}).map(function(p){return{a:p[0],b:p[0],v:p[c]}});return r}
+ if(!H){r.od=now-len*86400;r.do=now;r.txt='';r.ceka=true;return r}
+ if(len){a=posun(1-len*(off+1));b=posun(-len*off);r.od=a.getTime()/1000;r.do=posun(1-len*off).getTime()/1000;r.txt=dm(a,a.getFullYear()!==b.getFullYear())+' až '+dm(b,1)}
+ else{r.od=Math.min(r.prvni,posun(-6).getTime()/1000);r.do=posun(1).getTime()/1000;r.txt='Od '+dm(new Date(r.prvni*1000),1)}
+ if(rng===1&&!off&&!r.bar&&H.hodiny.length){r.gap=10800;r.pts=H.hodiny.filter(function(p){return p[0]>=r.od&&ok(p[c])}).map(function(p){return{a:p[0],b:p[0],v:p[c]}});return r}
+ r.gap=2.5*86400;r.denni=true;
+ r.pts=dny.map(function(d){var s=pul(d[0]),v=d[DC[tab]];if(tab===0&&!ok(v)&&ok(d[1])&&ok(d[2]))v=(d[1]+d[2])/2;return{a:s,b:s+86400,v:v,hi:tab===0?d[1]:null,lo:tab===0?d[2]:null}}).filter(function(p){return ok(p.v)&&p.a>=r.od-3600&&p.a<r.do});
+ if(r.bar&&r.do-r.od>100*86400){var ms={};r.pts.forEach(function(p){var x=new Date(p.a*1000),q=new Date(x.getFullYear(),x.getMonth(),1).getTime()/1000;ms[q]=(ms[q]||0)+p.v});r.mesic=true;
+  r.pts=Object.keys(ms).sort().map(function(q){var x=new Date(q*1000);return{a:+q,b:new Date(x.getFullYear(),x.getMonth()+1,1).getTime()/1000,v:ms[q]}})}
+ return r}
+function osa(od,dd){var o=[],s=(dd-od)/86400,d=new Date(od*1000),e;
+ if(s<1.2){d.setMinutes(0,0,0);for(;(e=d.getTime()/1000)<=dd;d.setHours(d.getHours()+1))if(d.getHours()%6===0)o.push([e,d.getHours()+':00'])}
+ else if(s<60){var k=s<9?1:s<16?2:7;d.setHours(0,0,0,0);for(;(e=d.getTime()/1000)<dd;d.setDate(d.getDate()+k))o.push([e+(k===1?43200:0),d.getDate()+'.'+(d.getMonth()+1)+'.'])}
+ else{var m=Math.max(1,Math.ceil(s/30.4/6));d=new Date(d.getFullYear(),d.getMonth()+1,1);for(;(e=d.getTime()/1000)<dd;d.setMonth(d.getMonth()+m))o.push([e,(d.getMonth()+1)+'/'+String(d.getFullYear()).slice(2)])}
+ return o}
+function mark(id,x){[].forEach.call($(id).children,function(b,i){b.setAttribute('aria-pressed',i===x)})}
+function chart(){var k=T[tab],r=obdobi(),pts=r.pts,W=Math.max(260,$('chart').clientWidth),HH=190,L=38,B=22,od=r.od,bar=r.bar;
+ mark('tabs',tab);mark('rng',rng);$('per').textContent=r.txt;$('back').disabled=!H||!R[rng][1]||od<=r.prvni;$('fwd').disabled=!off;
+ if(!pts.length){$('chart').innerHTML='<div style="height:190px"></div>';$('read').textContent=r.ceka?(hb||rng===0?'Načítám…':'Historii se nepodařilo načíst, zkuste Obnovit.'):'Pro toto období nejsou data.';return}
+ var lows=pts.map(function(p){return ok(p.lo)?p.lo:p.v}),his=pts.map(function(p){return ok(p.hi)?p.hi:p.v}),mn=Math.min.apply(0,lows),mx=Math.max.apply(0,his);
+ var info=bar?'Celkem '+n(pts.reduce(function(a,p){return a+p.v},0),1)+' mm':tab===2?'Nejsilnější náraz '+n(mx,0)+' km/h':'Od '+n(mn,k[3])+' do '+n(mx,k[3])+' '+k[1];$('read').textContent=info;
+ var lo=(bar||tab===2)?0:mn,hi=mx,g=Math.max(hi-lo,bar?1:tab===2?5:2),step=[.5,1,2,5,10,20,50,100].filter(function(s){return g/s<=4})[0]||200;
+ lo=Math.floor(lo/step)*step;hi=Math.max(lo+step*2,Math.ceil(hi/step)*step);if(tab===4&&hi>100)hi=100;
+ var X=function(e){return L+(e-od)/(r.do-od)*(W-L-4)},Y=function(q){return 8+(hi-q)/(hi-lo)*(HH-B-8)},mid=function(p){return(p.a+p.b)/2},s='';
+ for(var q=lo;q<=hi+1e-9;q+=step)s+='<line x1="'+L+'" x2="'+W+'" y1="'+Y(q)+'" y2="'+Y(q)+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(Y(q)+4)+'" text-anchor="end">'+n(q,step<1?1:0)+'</text>';
+ osa(od,r.do).forEach(function(o){var x=X(o[0]);if(x>L+8&&x<W-14)s+='<text x="'+x+'" y="'+(HH-4)+'" text-anchor="middle">'+o[1]+'</text>'});
+ if(bar)pts.forEach(function(p){if(p.v>0){var x=Math.max(L,X(p.a)),x2=Math.min(W,X(p.b)),w=x2-x;s+='<rect x="'+x+'" y="'+Y(p.v)+'" width="'+Math.max(1.5,w-(w>5?2:.5))+'" height="'+(Y(0)-Y(p.v))+'" fill="var(--ac)" rx="'+(w>5?2:0)+'"/>'}});
+ else{var d='',pe=-1e12,seg=[],band=function(){if(seg.length&&ok(seg[0].hi)){var u=seg.map(function(p){return X(mid(p)).toFixed(1)+' '+Y(p.hi).toFixed(1)}),l=seg.slice().reverse().map(function(p){return X(mid(p)).toFixed(1)+' '+Y(p.lo).toFixed(1)});s+='<path d="M'+u.concat(l).join('L')+'Z" fill="var(--ac)" stroke="var(--ac)" stroke-width="'+(seg.length<2?6:0)+'" opacity=".28"/>'}seg=[]};
+  pts.forEach(function(p){var e=mid(p),nw=e-pe>r.gap;if(nw)band();seg.push(p);d+=(nw?'M':'L')+X(e).toFixed(1)+' '+Y(p.v).toFixed(1)+(nw?'h0':'');pe=e});band();
+  s+='<path d="'+d+'" fill="none" stroke="var(--ac)" stroke-width="'+(pts.length>200&&r.denni?1.5:2)+'" stroke-linejoin="round" stroke-linecap="round"/>'}
+ s+='<line id="cur" y1="8" y2="'+(HH-B)+'" stroke="var(--mut)" visibility="hidden"/>';
+ $('chart').innerHTML='<svg width="'+W+'" height="'+HH+'" role="img" aria-label="'+k[0]+', '+r.txt+'" style="touch-action:pan-y">'+s+'</svg>';
+ var pick=function(ev){var e=od+(ev.clientX-$('chart').getBoundingClientRect().left-L)/(W-L-4)*(r.do-od),b=pts[0];pts.forEach(function(p){if(Math.abs(mid(p)-e)<Math.abs(mid(b)-e))b=p});
+  var x=X(mid(b)),t=new Date(b.a*1000),kdy=r.mesic?t.toLocaleDateString('cs-CZ',{month:'long',year:'numeric'}):r.denni?dm(t,1):(r.do-od>90000?dm(t)+' ':'')+hm(b.a)+(bar?' až '+hm(b.b):'');
+  $('cur').setAttribute('x1',x);$('cur').setAttribute('x2',x);$('cur').setAttribute('visibility','visible');
+  $('read').textContent=kdy+': '+(ok(b.hi)?n(b.lo,1)+' až '+n(b.hi,1)+' °C, průměr '+n(b.v,1):n(b.v,k[3])+' '+k[1])};
+ var svg=$('chart').firstChild;svg.addEventListener('pointerdown',pick);svg.addEventListener('pointermove',pick)}
+function dopln(){if(!H||!H.archiv||!H.archiv.length)return;var o=Date.now()/1000-108000,f=D.prubeh.length?D.prubeh[0][0]:1e12;D.prubeh=H.archiv.filter(function(p){return p[0]>o&&p[0]<f}).concat(D.prubeh);
+ if(!H.spoj){var g=H.hodiny.length?H.hodiny[0][0]:1e12;H.hodiny=H.archiv.filter(function(p){return p[0]<g}).concat(H.hodiny);H.spoj=1}}
+function hist(){if(hb||H&&Date.now()-HT<18e5)return;hb=true;google.script.run.withSuccessHandler(function(s){hb=false;var j=JSON.parse(s);H=j.demo?demoH():j;HT=Date.now();dopln();show();if(j.chyby&&j.chyby.length){D.chyby=(D.chyby||[]).concat(j.chyby);age()}}).withFailureHandler(function(){hb=false;chart()}).nactiHistorii()}
+function den(d){if(DD[d]===null)return;DD[d]=null;google.script.run.withSuccessHandler(function(s){var j=JSON.parse(s);if(j.chyby&&j.chyby.length){delete DD[d];$('read').textContent='Den se nepodařilo načíst.';return}DD[d]=j.demo?demoD(d):j.prubeh;chart()}).withFailureHandler(function(){delete DD[d];$('read').textContent='Den se nepodařilo načíst.'}).nactiDen(d)}
+function demoD(d){var a=pul(d),o=[];for(var i=0;i<288;i++)o.push([a+i*300,3+3*Math.sin((i-108)/288*6.283),85,1001,6+4*Math.sin(i/20),i>120?Math.min(2,(i-120)/30):0]);return o}
+function demoH(){var h=[],d=[];for(var i=168;i>=0;i--){var e=Math.floor(Date.now()/36e5)*3600-i*3600,x=new Date(e*1000).getHours();h.push([e,2+3*Math.sin((x-9)/24*6.283)+i/80,85-x/3,1000+4*Math.sin(i/30),12+8*Math.sin(i/9),0])}
+ for(i=420;i>=0;i--){var p=posun(-i),z=10-11*Math.cos((p.getTime()/864e5-15)/365.25*6.283)+3*Math.sin(i*1.7)+2*Math.sin(i/4),ra=Math.max(0,Math.sin(i*2.3)*9-5);d.push([localDay(p.getTime()),z+4.5,z-4,z,75+12*Math.cos(i/60),1010+9*Math.sin(i/6),22+14*Math.sin(i*1.3),ra])}
+ return{hodiny:h,dny:d,chyby:[]}}
+function demo(nz){var now=Math.floor(Date.now()/1000),p=[],r=0,pd='';for(var e=now-86400*1.5;e<=now;e+=600){var h=new Date(e*1000).getHours()+new Date(e*1000).getMinutes()/60,dd=localDay(e*1000);if(dd!==pd){r=0;pd=dd}
+  if(h>8&&h<11)r+=.12;p.push([e,4+3*Math.sin((h-9)/24*6.283)+.3*Math.sin(e/3000),Math.round(86-9*Math.sin((h-9)/24*6.283)),1002-(e-now+86400)/86400*5,Math.abs(9+8*Math.sin(e/9000)),r])}
+ var l=p[p.length-1],days=function(a,b){var o=[];for(var i=a;i<=b;i++)o.push({den:localDay(Date.now()+i*864e5),max:6-Math.abs(i),min:1-Math.abs(i),dest:i%2?1.4:0,naraz:22+i,text:i%2?'Déšť':'Oblačno',sance:i%2?70:10});return o};
+ return{demo:true,nazev:nz,chyby:[],prubeh:p,dny:days(-6,0),predpoved:days(0,4),ted:{cas:now-180,t:l[1],chill:l[1]-1.6,rosa:l[1]-2,vlh:l[2],smer:264,uv:0,sol:0,vitr:7,naraz:14,tlak:l[3],intenz:0,dest:l[5]}}}
+function got(s){busy=false;$('re').disabled=false;last=Date.now();var j=JSON.parse(s);D=j.demo?demo(j.nazev):j;dopln();show();if(D.ted)hist()}
+function bad(){busy=false;$('re').disabled=false;if(D){D.offline=true;age()}else{$('when').textContent='Bez dat';$('msg').hidden=false;$('msg').textContent='Data se nepodařilo načíst. Zkontrolujte připojení a to, že má Google skript přístup nastavený na „Kdokoli“.'}}
+function load(){if(busy)return;busy=true;$('re').disabled=true;google.script.run.withSuccessHandler(got).withFailureHandler(bad).nactiData()}
+T.forEach(function(k,i){var b=document.createElement('button');b.textContent=k[0];b.onclick=function(){tab=i;chart()};$('tabs').appendChild(b)});
+R.forEach(function(k,i){var b=document.createElement('button');b.textContent=k[0];b.onclick=function(){rng=i;off=0;chart();hist()};$('rng').appendChild(b)});
+$('back').onclick=function(){off++;chart()};$('fwd').onclick=function(){if(off)off--;chart()};
+$('re').onclick=load;setInterval(age,30000);setInterval(function(){if(!document.hidden)load()},300000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-last>120000)load()});
+window.addEventListener('resize',function(){if(D&&D.ted)chart()});
+function nastav(){$('set').hidden=false;$('obsah').hidden=true;$('adr').hidden=true;$('re').hidden=true;$('msg').hidden=true;$('when').textContent='Nastavení';$('url').focus()}
+$('set').onsubmit=function(e){e.preventDefault();var m=/^https:\/\/script\.google\.com\/.*\/s\/([\w-]+)\/exec/.exec($('url').value.trim());
+ if(!m){$('seterr').textContent='Tohle není správná adresa. Má začínat https://script.google.com/ a končit /exec.';return}
+ LS.set('zdroj',m[1]);LS.del('data');LS.del('historie');location.reload()};
+$('adr').onclick=nastav;
+if(ZDROJ){$('adr').hidden=false;load()}else nastav();
+</script></body></html>
