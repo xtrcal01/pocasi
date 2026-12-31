@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="cs"><head><meta charset="utf-8"><title>Počasí</title><meta name="theme-color" content="#0f1a1f"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikona-192.png"><link rel="apple-touch-icon" href="ikona-192.png"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="cs"><head><meta charset="utf-8"><title>Počasí</title><meta name="theme-color" content="#000000"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikona-192.png"><link rel="apple-touch-icon" href="ikona-192.png"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-:root{color-scheme:dark;--bg:#0f1a1f;--card:#18272e;--ink:#e8f0f3;--mut:#9db1ba;--line:#2b3e47;--ac:#58bdd9;--hot:#f0946a;--cold:#7db4f0;--warn:#493707;--warnink:#ffe5a6}
+:root{color-scheme:dark;--bg:#000;--card:#18272e;--ink:#e8f0f3;--mut:#9db1ba;--line:#2b3e47;--ac:#58bdd9;--hot:#f0946a;--cold:#7db4f0;--warn:#493707;--warnink:#ffe5a6}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:560px;margin:0 auto;padding:16px 16px 32px}
@@ -46,9 +46,9 @@ main{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 <div class="card"><span class="mut">UV index</span><b id="uv"></b><span class="mut" id="uvt"></span></div>
 <div class="card"><span class="mut">Sluneční záření</span><b id="sol"></b></div>
 </div>
+<div id="fw"><h2>Předpověď</h2><div class="card list" id="fc"></div></div>
 <h2>Vývoj</h2><div id="rng"></div><div class="tabs" id="tabs"></div>
 <div class="card"><div class="nav"><button id="back" aria-label="Starší období">‹</button><span id="per"></span><button id="fwd" aria-label="Novější období">›</button></div><div class="mut" id="read"></div><div id="chart"></div></div>
-<div id="fw"><h2>Předpověď</h2><div class="card list" id="fc"></div></div>
 <div id="dw"><h2>Naměřeno za 7 dní</h2><div class="card list" id="days"></div></div>
 </div>
 <form id="set" hidden><label for="url">Vložte adresu webové aplikace z Google skriptu (končí na /exec):</label><input id="url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"><button>Uložit a načíst</button><p class="mut" id="seterr" role="alert"></p></form>
@@ -80,6 +80,15 @@ function age(){if(!D||!D.ted)return;var m=Math.max(0,Math.round((Date.now()/1000
  if(D.chyby&&D.chyby.length)z.push('Nepodařilo se načíst: '+D.chyby.join('; '));
  if(D.offline)z.push('Obnovení se nezdařilo, vidíte poslední načtená data.');
  $('msg').hidden=!z.length;$('msg').textContent=z.join(' ')}
+// Srážkoměr počítá po 0,4 mm a při slabém dešti hlásí mezi překlopeními nulovou intenzitu, proto se vychází z přírůstků.
+function dest(c){var p=D.prubeh.filter(function(x){return ok(x[5])&&x[0]<c.cas}).map(function(x){return[x[0],x[5]]}),pr=null,kdy=0,h=0;if(ok(c.dest))p.push([c.cas,c.dest]);
+ p.forEach(function(x){var d=pr===null?0:x[1]>=pr?x[1]-pr:x[1];pr=x[1];if(d>.05){kdy=x[0];if(x[0]>c.cas-3600)h+=d}});
+ var za=h>0?'za hodinu '+n(h,1)+' mm':'';
+ if(c.intenz>0)return'prší '+n(c.intenz,1)+' mm/h'+(za?', '+za:'');
+ if(kdy&&c.cas-kdy<=1800)return'prší, '+za;
+ if(za)return za;
+ if(kdy&&localDay(kdy*1000)===localDay(Date.now()))return'naposledy v '+hm(kdy);
+ return c.dest>0?'za hodinu nic':'zatím beze srážek'}
 function show(){var c=D.ted;$('name').textContent=D.nazev;
  if(!c){$('obsah').hidden=true;$('when').textContent='Bez dat';$('msg').hidden=false;$('msg').textContent=D.chyby&&D.chyby.length?'Nepodařilo se načíst: '+D.chyby.join('; '):'Stanice zatím na Weather Underground nic neposlala.';return}
  $('obsah').hidden=false;$('t').textContent=n(c.t,1)+'°';
@@ -89,7 +98,7 @@ function show(){var c=D.ted;$('name').textContent=D.nazev;
  val('wind',c.vitr,'km/h',0);$('arrow').setAttribute('transform','rotate('+(ok(c.smer)?c.smer:0)+')');$('arrow').style.opacity=ok(c.smer)&&c.vitr>0?1:.3;
  var S=['severní','severovýchodní','východní','jihovýchodní','jižní','jihozápadní','západní','severozápadní'];
  $('gust').textContent=(c.vitr>0&&ok(c.smer)?S[Math.round(c.smer/45)%8]:'bezvětří')+', nárazy '+n(c.naraz,0);
- val('rain',c.dest,'mm',1);$('rate').textContent=c.intenz>0?'prší '+n(c.intenz,1)+' mm/h':'teď neprší';
+ val('rain',c.dest,'mm',1);$('rate').textContent=dest(c);
  val('pres',c.tlak,'hPa',0);var cil=c.cas-10800,o=null;D.prubeh.forEach(function(p){if(ok(p[3])&&Math.abs(p[0]-cil)<1800&&(!o||Math.abs(p[0]-cil)<Math.abs(o[0]-cil)))o=p});
  if(o){var r=c.tlak-o[3];$('trend').textContent=Math.abs(r)<.5?'za 3 h beze změny':(r>0?'za 3 h stoupl o ':'za 3 h klesl o ')+n(Math.abs(r),1)}else $('trend').textContent='';
  val('hum',c.vlh,'%',0);$('dew').textContent='rosný bod '+n(c.rosa,1)+'°';
